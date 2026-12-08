@@ -15,6 +15,8 @@ class GameBase(SQLModel):
     round: int
     skip_penalty: bool
     difficulty: int
+    last_word_unlimited: bool = False
+    last_word_any_team: bool = False
 
 
 class GameListItem(GameBase):
