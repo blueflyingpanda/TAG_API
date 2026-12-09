@@ -268,6 +268,8 @@ For detailed information about specific endpoints, their parameters, request bod
 - `points`: Target score to win
 - `round`: Round timer in seconds
 - `skip_penalty`: Boolean configuration
+- `last_word_unlimited`: Boolean, last word has no time limit (default false)
+- `last_word_any_team`: Boolean, any team may guess the last word (default false)
 - `info`: JSON game state (teams, scores, etc.)
 - `words_guessed`: JSON array of correctly guessed words
 - `words_skipped`: JSON array of skipped words
