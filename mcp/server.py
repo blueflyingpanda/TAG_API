@@ -5,8 +5,6 @@ to an AI assistant acting on behalf of the authenticated TAG user.
 Mirrors the FastMCP + bearer-token proxy pattern used in blueflyingpanda/flytwo.
 """
 
-from __future__ import annotations
-
 import difflib
 import json
 import os

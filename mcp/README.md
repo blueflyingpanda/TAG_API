@@ -8,23 +8,18 @@ It lets an AI assistant act on behalf of a TAG user to:
 
 ## Quick Start
 
-```bash
-cd mcp
-python3 -m venv .venv
-source .venv/bin/activate   # On Windows: .venv\Scripts\activate
-pip install -r requirements.txt
-```
+Dependencies live in the `mcp` group of the root `pyproject.toml`. Run everything from the repository root.
 
 Run over `stdio` (default):
 
 ```bash
-python server.py
+uv run --python 3.14 --only-group mcp python mcp/server.py
 ```
 
 Or run over Streamable HTTP (same pattern as `flytwo`):
 
 ```bash
-MCP_TRANSPORT=streamable-http MCP_HOST=127.0.0.1 MCP_PORT=8001 python server.py
+MCP_TRANSPORT=streamable-http MCP_HOST=127.0.0.1 MCP_PORT=8001 uv run --python 3.14 --only-group mcp python mcp/server.py
 ```
 
 ## Authentication (Acting on Behalf of the User)
@@ -40,14 +35,14 @@ User-scoped tools (`create_theme`, `import_theme_json`, `update_theme`, `patch_t
 
 ## Connect to an MCP Client
 
-Add to Claude Desktop (`claude_desktop_config.json`), Cursor (`.cursor/mcp.json`), or Antigravity (`~/.gemini/config/mcp_config.json`), replacing `/ABS/PATH/TO/TAG_API` with your local path:
+Add to Claude Desktop (`claude_desktop_config.json`), Cursor (`.cursor/mcp.json`), or Antigravity (`~/.gemini/config/mcp_config.json`), replacing `/ABS/PATH/TO/TAG_API` with your local path (if the client cannot find `uv`, use its full path from `which uv`):
 
 ```json
 {
   "mcpServers": {
     "tag-alias": {
-      "command": "/ABS/PATH/TO/TAG_API/mcp/.venv/bin/python",
-      "args": ["/ABS/PATH/TO/TAG_API/mcp/server.py"],
+      "command": "uv",
+      "args": ["run", "--python", "3.14", "--directory", "/ABS/PATH/TO/TAG_API", "--only-group", "mcp", "python", "mcp/server.py"],
       "env": {
         "TAG_API_BASE": "https://tag-api.servegame.com",
         "TAG_WEB_BASE": "https://blueflyingpanda.github.io/TAG",
@@ -77,11 +72,11 @@ Add to Claude Desktop (`claude_desktop_config.json`), Cursor (`.cursor/mcp.json`
 ## Local Testing
 
 ```bash
-.venv/bin/python test_server.py
+uv run --python 3.14 --group mcp pytest mcp
 ```
 
 Or inspect interactively with MCP Inspector:
 
 ```bash
-npx @modelcontextprotocol/inspector .venv/bin/python server.py
+npx @modelcontextprotocol/inspector uv run --python 3.14 --only-group mcp python mcp/server.py
 ```
