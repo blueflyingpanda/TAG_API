@@ -21,6 +21,14 @@ TAG_API_BASE = os.environ.get('TAG_API_BASE', 'https://tag-api.servegame.com').r
 TAG_WEB_BASE = os.environ.get('TAG_WEB_BASE', 'https://blueflyingpanda.github.io/TAG').rstrip('/')
 DEFAULT_TIMEOUT = 30.0
 MAX_PAGES = 50  # safety cap for _fetch_all_themes (50 * 100 themes)
+MIN_EASY_WORDS = 30  # the TAG API requires this many words with difficulty 1
+COVER_MAX_BYTES = 5 * 1024 * 1024  # same upload limit as the TAG API
+COVER_MIME_TYPES: dict[str, str] = {
+    '.jpg': 'image/jpeg',
+    '.jpeg': 'image/jpeg',
+    '.png': 'image/png',
+    '.webp': 'image/webp',
+}
 
 DIFFICULTY_LABELS: dict[int, str] = {
     1: 'Very Easy',
@@ -38,13 +46,15 @@ Recommended workflow when a user asks to create a new theme:
    Judge similarity by meaning using the returned `catalog`, not only the lexical `matches`
    (e.g. "racing cars" is covered by an existing "Cars" / "Автомобили" theme).
 2. If a similar theme already exists, share its `url` and ask whether they want to try it first.
-3. Otherwise, generate at least 30 unique words (with difficulty 1..5) and 10 unique team names,
+3. Otherwise, generate unique words (difficulty 1..5, at least 30 of them with difficulty 1) and 10 unique team names,
    then call `create_theme` or `import_theme_json` on behalf of the user.
 4. Always return the direct theme `url` so the user can play or edit it in the TAG web app.
+5. To put a picture on a theme's cover, call `set_theme_cover` with the path of the image file on the
+   user's computer. An image only attached to the chat has no path: ask the user for its file path.
 
 Public tools (`list_themes`, `find_similar_themes`, `get_theme`, `validate_theme`) need no auth.
 User-scoped tools (`create_theme`, `import_theme_json`, `update_theme`, `patch_theme_visibility`,
-and `list_themes(mine=True)` / `favourites=True`) require a JWT bearer token passed via `token`,
+`set_theme_cover`, and `list_themes(mine=True)` / `favourites=True`) require a JWT bearer token passed via `token`,
 an `Authorization: Bearer <jwt>` HTTP header, or the `TAG_AUTH_TOKEN` environment variable.
 """
 
@@ -83,6 +93,7 @@ async def _call(
     auth: bool = False,
     params: dict[str, Any] | None = None,
     json_body: dict[str, Any] | None = None,
+    files: dict[str, Any] | None = None,
 ) -> Any:
     """Proxy a request to the TAG API and return its JSON body (or None for empty responses)."""
     headers: dict[str, str] = {}
@@ -106,7 +117,7 @@ async def _call(
 
     try:
         async with httpx.AsyncClient(base_url=TAG_API_BASE, timeout=DEFAULT_TIMEOUT) as client:
-            resp = await client.request(method, path, headers=headers, params=clean_params, json=json_body)
+            resp = await client.request(method, path, headers=headers, params=clean_params, json=json_body, files=files)
             # The API rejects *any* request carrying an expired/invalid token with 401, even on
             # public endpoints. For public calls the token is optional, so retry anonymously.
             if resp.status_code == 401 and not auth and 'Authorization' in headers:
@@ -245,8 +256,10 @@ def _validate_theme_dict(
         errors.append("'description.words' must be a non-empty object or array of words.")
 
     if word_count > 0:
-        if strict_import and word_count < 30:
-            errors.append(f'Theme has {word_count} words; TAG requires at least 30 words.')
+        if strict_import and difficulty_counts[1] < MIN_EASY_WORDS:
+            errors.append(
+                f'Theme has {difficulty_counts[1]} words with difficulty 1; TAG requires at least {MIN_EASY_WORDS}.'
+            )
         elif word_count < 100:
             msg = f'Theme has {word_count} words; TAG recommends at least 100 words per theme.'
             (errors if strict_min_words else warnings).append(msg)
@@ -330,7 +343,7 @@ def get_tag_rules() -> str:
             'api_base': TAG_API_BASE,
             'theme_url_template': f'{TAG_WEB_BASE}/theme/{{theme_id}}/',
             'theme_requirements': {
-                'min_words': 30,
+                'min_words_with_difficulty_1': MIN_EASY_WORDS,
                 'recommended_words': 100,
                 'exact_teams_count': 10,
                 'difficulty_levels': DIFFICULTY_LABELS,
@@ -359,7 +372,7 @@ def delegate_theme_creation(topic: str, language: str = 'ru', word_count: int = 
         '1. First call `find_similar_themes` and review its `catalog` to judge by meaning whether a similar theme already exists.\n'
         '2. If a strong match exists, share its `url` and ask if the user wants to try it first.\n'
         f'3. If the user confirms creating a new theme, generate {word_count} unique words with '
-        'difficulties 1..5 and 10 unique topic-themed team names.\n'
+        f'difficulties 1..5 (at least {MIN_EASY_WORDS} with difficulty 1) and 10 unique topic-themed team names.\n'
         '4. Call `create_theme` on behalf of the user and return the direct `url` so they can play or edit it.'
     )
 
@@ -501,7 +514,9 @@ async def get_theme(
 def validate_theme(
     theme_json: Annotated[str | dict[str, Any], Field(description='ThemePayload JSON string or dict')],
     strict_min_words: Annotated[bool, Field(description='Fail if word_count < 100')] = False,
-    strict_import: Annotated[bool, Field(description='Enforce TAG import rules (>= 30 words, 10 teams)')] = True,
+    strict_import: Annotated[
+        bool, Field(description='Enforce TAG import rules (>= 30 words with difficulty 1, 10 teams)')
+    ] = True,
 ) -> dict[str, Any]:
     """Validate a TAG theme JSON against TAG's schema and import rules."""
     if isinstance(theme_json, str):
@@ -525,7 +540,10 @@ async def create_theme(
     name: Annotated[str, Field(description='Theme title')],
     words: Annotated[
         list[str] | dict[str, Any],
-        Field(description='At least 30 unique words: a list, {word: difficulty 1..5} or {word: {"difficulty": n}}'),
+        Field(
+            description='Unique words, at least 30 of them with difficulty 1: a list (all get difficulty 1), '
+            '{word: difficulty 1..5} or {word: {"difficulty": n}}'
+        ),
     ],
     teams: Annotated[list[str], Field(description='Exactly 10 unique team names')],
     language: Annotated[str, Field(description="2-letter ISO 639-1 code, e.g. 'ru', 'en'")] = 'ru',
@@ -638,24 +656,24 @@ async def update_theme(
     theme_id: Annotated[int, Field(description='Numeric theme ID to update', ge=1)],
     words: Annotated[
         list[str] | dict[str, Any] | None,
-        Field(description='New full word set (>= 30 unique). Omit to keep the current words.'),
+        Field(description='New full word set (>= 30 with difficulty 1). Omit to keep the current words.'),
     ] = None,
     teams: Annotated[
         list[str] | None,
         Field(description='New 10 unique team names. Omit to keep the current teams.'),
     ] = None,
-    name: Annotated[str | None, Field(description='Optional updated theme title')] = None,
     summary: Annotated[str | None, Field(description='Optional updated summary')] = None,
     token: Annotated[
         str | None, Field(description='JWT bearer token (optional if sent in header or TAG_AUTH_TOKEN)')
     ] = None,
 ) -> dict[str, Any]:
-    """Update an existing theme's words, teams, name, or summary on behalf of its owner.
+    """Update an existing theme's words, teams, or summary on behalf of its owner.
 
     Only pass what changes: omitted `words` / `teams` are kept from the current theme.
+    The TAG API does not support renaming a theme.
     """
-    if words is None and teams is None and name is None and summary is None:
-        raise ToolError('Nothing to update: pass at least one of `words`, `teams`, `name`, `summary`.')
+    if words is None and teams is None and summary is None:
+        raise ToolError('Nothing to update: pass at least one of `words`, `teams`, `summary`.')
 
     norm_warnings: list[str] = []
     current: dict[str, Any] = {}
@@ -669,7 +687,7 @@ async def update_theme(
     clean_teams = [t.strip() for t in (teams if teams is not None else current.get('teams') or []) if t.strip()]
 
     check_payload = {
-        'name': (name or 'placeholder').strip(),
+        'name': 'placeholder',
         'language': 'en',
         'description': {'words': normalized_words, 'teams': clean_teams},
     }
@@ -683,8 +701,6 @@ async def update_theme(
             'teams': clean_teams,
         }
     }
-    if name is not None:
-        body['name'] = name.strip()
     if summary is not None:
         body['summary'] = summary.strip()
 
@@ -713,6 +729,54 @@ async def patch_theme_visibility(
         'id': updated.get('id', theme_id),
         'name': updated.get('name'),
         'public': updated.get('public'),
+        'url': _theme_url(updated.get('id', theme_id)),
+    }
+
+
+@mcp.tool
+async def set_theme_cover(
+    theme_id: Annotated[int, Field(description='Numeric theme ID', ge=1)],
+    file_path: Annotated[
+        str, Field(description="Path to a .jpg, .png or .webp image on the user's computer (up to 5 MB)")
+    ],
+    token: Annotated[
+        str | None, Field(description='JWT bearer token (optional if sent in header or TAG_AUTH_TOKEN)')
+    ] = None,
+) -> dict[str, Any]:
+    """Upload an image file as a theme's cover on behalf of its owner, replacing the current cover.
+
+    The TAG API center-crops the image to 16:9 and resizes it to 640x360. An image attached to the chat
+    is not available to this tool: ask the user for the path of the image file.
+    """
+    if os.environ.get('MCP_TRANSPORT', 'stdio') != 'stdio':
+        # Over HTTP the server may be remote/shared: never read its filesystem on a client's request.
+        raise ToolError('`set_theme_cover` is only supported with the stdio transport.')
+
+    path_obj = Path(file_path).expanduser().resolve()
+    mime_type = COVER_MIME_TYPES.get(path_obj.suffix.lower())
+    if mime_type is None:
+        raise ToolError(f'Unsupported image type: {path_obj.name}. Use one of: {", ".join(COVER_MIME_TYPES)}.')
+    if not path_obj.is_file():
+        raise ToolError(f'File not found: {path_obj}')
+    try:
+        if path_obj.stat().st_size > COVER_MAX_BYTES:
+            raise ToolError('Image is too large: the TAG API accepts up to 5 MB.')
+        content = path_obj.read_bytes()
+    except OSError as exc:
+        raise ToolError(f'Could not read {path_obj}: {exc}') from exc
+
+    updated = await _call(
+        'PUT',
+        f'/themes/{theme_id}/cover-image',
+        token=token,
+        auth=True,
+        files={'file': (f'cover{path_obj.suffix.lower()}', content, mime_type)},
+    )
+    return {
+        'updated': True,
+        'id': updated.get('id', theme_id),
+        'name': updated.get('name'),
+        'cover_image_url': updated.get('cover_image_url'),
         'url': _theme_url(updated.get('id', theme_id)),
     }
 
