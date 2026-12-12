@@ -73,7 +73,7 @@ Add to Claude Desktop (`claude_desktop_config.json`), Cursor (`.cursor/mcp.json`
 ## Local Testing
 
 ```bash
-uv run --python 3.14 --group mcp pytest mcp
+uv run --python 3.14 pytest tests/test_server.py
 ```
 
 Or inspect interactively with MCP Inspector:
