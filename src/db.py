@@ -130,7 +130,6 @@ class Game(DbModel, table=True):
     points: int
     round: int = Field(default=30)
     skip_penalty: bool = Field(default=True)
-    last_word_unlimited: bool = Field(default=False)
     last_word_any_team: bool = Field(default=False)
     difficulty: int = Field(ge=1, le=5)
     words_guessed: list = Field(default_factory=list, sa_column=Column(JSONB))

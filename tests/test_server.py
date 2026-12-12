@@ -7,11 +7,11 @@ from unittest.mock import AsyncMock
 
 import httpx
 import pytest
-import server
 from fastmcp.exceptions import ToolError
+from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
 
-from mcp import ClientSession, StdioServerParameters
+from src.mcp_server import server
 
 TEAMS = [f'Team {i}' for i in range(1, 11)]
 WORDS = {f'word_{i}': {'difficulty': 1 if i <= 30 else 3} for i in range(1, 35)}  # 30 easy + 4 medium

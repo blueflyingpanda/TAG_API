@@ -789,7 +789,7 @@ def main() -> None:
     else:
         host = os.environ.get('MCP_HOST', '127.0.0.1')
         port = int(os.environ.get('MCP_PORT', '8001'))
-        path = os.environ.get('MCP_PATH', '/mcp')
+        path = os.environ.get('MCP_PATH', '/mcp_server')
         mcp.run(transport=transport, host=host, port=port, path=path)
 
 

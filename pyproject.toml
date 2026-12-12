@@ -8,6 +8,7 @@ dependencies = [
     "asyncpg>=0.31.0",
     "fastapi>=0.123.5",
     "fastapi-pagination>=0.15.3",
+    "fastmcp>=3.4.0",
     "pillow>=13.0.0",
     "pre-commit>=4.5.0",
     "pycountry>=24.6.1",
@@ -63,7 +64,7 @@ quote-style = "single"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-pythonpath = ["mcp"]  # lets tests import mcp/server.py
+pythonpath = ["mcp"]  # lets tests import mcp_server/server.py
 
 [dependency-groups]
 dev = [

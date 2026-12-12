@@ -13,13 +13,13 @@ Dependencies live in the `mcp` group of the root `pyproject.toml`. Run everythin
 Run over `stdio` (default):
 
 ```bash
-uv run --python 3.14 --only-group mcp python mcp/server.py
+uv run --python 3.14 --only-group mcp_server python mcp_server/server.py
 ```
 
 Or run over Streamable HTTP (same pattern as `flytwo`):
 
 ```bash
-MCP_TRANSPORT=streamable-http MCP_HOST=127.0.0.1 MCP_PORT=8001 uv run --python 3.14 --only-group mcp python mcp/server.py
+MCP_TRANSPORT=streamable-http MCP_HOST=127.0.0.1 MCP_PORT=8001 uv run --python 3.14 --only-group mcp_server python mcp_server/server.py
 ```
 
 ## Authentication (Acting on Behalf of the User)
@@ -42,7 +42,7 @@ Add to Claude Desktop (`claude_desktop_config.json`), Cursor (`.cursor/mcp.json`
   "mcpServers": {
     "tag-alias": {
       "command": "uv",
-      "args": ["run", "--python", "3.14", "--directory", "/ABS/PATH/TO/TAG_API", "--only-group", "mcp", "python", "mcp/server.py"],
+      "args": ["run", "--python", "3.14", "--directory", "/ABS/PATH/TO/TAG_API", "--only-group", "mcp_server", "python", "mcp_server/server.py"],
       "env": {
         "TAG_API_BASE": "https://tag-api.servegame.com",
         "TAG_WEB_BASE": "https://blueflyingpanda.github.io/TAG",
@@ -79,5 +79,5 @@ uv run --python 3.14 pytest tests/test_server.py
 Or inspect interactively with MCP Inspector:
 
 ```bash
-npx @modelcontextprotocol/inspector uv run --python 3.14 --only-group mcp python mcp/server.py
+npx @modelcontextprotocol/inspector uv run --python 3.14 --only-group mcp_server python mcp_server/server.py
 ```
